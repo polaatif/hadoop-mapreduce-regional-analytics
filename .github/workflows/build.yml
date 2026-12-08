@@ -1,0 +1,23 @@
+name: build-and-run
+
+on: [push, pull_request]
+
+jobs:
+  mapreduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Compile and package
+        run: mvn -B -q package
+      - name: Run the job in Hadoop local mode
+        run: |
+          mvn -B -q dependency:copy-dependencies -DincludeScope=provided
+          java -cp "target/classes:target/dependency/*" task12.Task12Driver input/stores_sample.csv out
+          cat out/part-r-* | sort > actual.txt
+          cat results/output_with_combiner/part-r-* | sort > expected.txt
+          diff expected.txt actual.txt && echo "Output matches expected results"
